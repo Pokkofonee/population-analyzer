@@ -1,0 +1,5 @@
+module github.com/Pokkofonee/population-analyzer
+
+go 1.25
+
+require github.com/compilyator/VNTU_GoLang/labs/Lab2Data v0.0.0-20261029115639-14ed92da8179
