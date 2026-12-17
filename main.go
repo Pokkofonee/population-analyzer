@@ -1,222 +1,167 @@
 package main
 
 import (
+	"errors"
+	"flag"
 	"fmt"
-	"sort"
+	"io"
+	"os"
 
+	"github.com/Pokkofonee/population-analyzer/analyzer"
 	"github.com/compilyator/VNTU_GoLang/labs/Lab2Data/population"
 )
 
 const (
-	minCount = 5
-	maxCount = 100
-	minValue = 500
-	maxValue = 100000
+	appName    = "population-analyzer"
+	appVersion = "1.0.0"
+	variantNum = 9
+	variantStr = "Населення країни"
 )
 
 func main() {
-	fmt.Println("Лабораторна робота № 2 — варіант 9: Населення країни")
-	fmt.Println("Показник: населення за рік, тисяч осіб; діапазон: 500–100000 тис. осіб.")
-	fmt.Printf("Введіть кількість значень (%d–%d): ", minCount, maxCount)
-
-	var count int
-	if _, err := fmt.Scan(&count); err != nil {
-		fmt.Println("Помилка: кількість має бути цілим числом.")
-		return
-	}
-	if count < minCount || count > maxCount {
-		fmt.Printf("Помилка: введіть число від %d до %d.\n", minCount, maxCount)
-		return
-	}
-
-	fmt.Print("Введіть країну (наприклад, Ukraine): ")
-	var country string
-	if _, err := fmt.Scan(&country); err != nil {
-		fmt.Println("Не вдалося прочитати назву країни.")
-		return
-	}
-
-	values, err := population.Generate(count, country)
-	if err != nil {
-		fmt.Println("Помилка генерації:", err)
-		return
-	}
-	if len(values) != count {
-		fmt.Printf("Помилка генератора: очікували %d значень, отримали %d.\n", count, len(values))
-		return
-	}
-
-	categoryNames := []string{"мала країна", "середня країна", "велика країна", "дуже велика країна"}
-	categoryCounts := make(map[string]int)
-
-	var sum int
-	minimum, maximum := values[0], values[0]
-	fmt.Printf("\nНаселення країни %q (одиниця: тисяч осіб):\n", country)
-	for i, value := range values {
-		if value < minValue || value > maxValue {
-			fmt.Printf("Помилка: значення %d поза діапазоном %d–%d.\n", value, minValue, maxValue)
-			return
-		}
-		sum += value
-		if value < minimum {
-			minimum = value
-		}
-		if value > maximum {
-			maximum = value
-		}
-		category := "дуже велика країна"
-		switch {
-		case value <= 5000:
-			category = "мала країна"
-		case value <= 25000:
-			category = "середня країна"
-		case value <= 60000:
-			category = "велика країна"
-		}
-		categoryCounts[category]++
-		fmt.Printf("%2d. %6d тис. осіб — %s\n", i+1, value, category)
-	}
-
-	average := float64(sum) / float64(len(values))
-	fmt.Println("\nСтатистика:")
-	fmt.Printf("Сума: %d тис. осіб (технічний підрахунок)\n", sum)
-	fmt.Printf("Мінімум: %d тис. осіб\n", minimum)
-	fmt.Printf("Максимум: %d тис. осіб\n", maximum)
-	fmt.Printf("Середнє арифметичне: %.2f тис. осіб\n", average)
-	firstValue := values[0]
-	lastValue := values[len(values)-1]
-	fmt.Printf("Перше значення: %d тис. осіб\n", firstValue)
-	fmt.Printf("Останнє значення: %d тис. осіб\n", lastValue)
-	difference := lastValue - firstValue
-	fmt.Printf("Різниця між останнім і першим значенням: %d тис. осіб\n", difference) 
-	absdifference := difference
-	if absdifference < 0 {
-		absdifference = -absdifference
-	}
-	fmt.Printf("Абсолютна різниця: %d тис. осіб\n", absdifference)
-	trend := "зростання"
-	if difference < 0 {
-		trend = "зменшення"
-	} else if difference == 0 {
-		trend = "стабільність"
-	}
-	fmt.Printf("Тренд: %s\n", trend)
-
-	fmt.Println("\nРозподіл за категоріями:")
-	for _, category := range categoryNames {
-		percent := float64(categoryCounts[category]) * 100 / float64(len(values))
-		fmt.Printf("%s: %d (%.1f%%)\n", category, categoryCounts[category], percent)
-	}
-
-	nested := make(map[int]int)
-	byMap := make(map[int]int)
-	for i, value := range values {
-		for j := 0; j < i; j++ {
-			if values[j] == value {
-				nested[value]++
-				break
-			}
-		}
-		byMap[value]++
-	}
-	for value := range nested {
-		nested[value]++
-	}
-	fmt.Println("\nПовтори, вкладені цикли:")
-	if len(nested) == 0 {
-		fmt.Println("Повторів немає.")
-	} else {
-		valuesWithRepeats := make([]int, 0, len(nested))
-		for value := range nested {
-			valuesWithRepeats = append(valuesWithRepeats, value)
-		}
-		sort.Ints(valuesWithRepeats)
-		for _, value := range valuesWithRepeats {
-			fmt.Printf("%d тис. осіб — %d раз(и)\n", value, nested[value])
-		}
-	}
-	fmt.Println("\nПовтори, map:")
-	valuesWithRepeats := make([]int, 0, len(byMap))
-	for value, amount := range byMap {
-		if amount > 1 {
-			valuesWithRepeats = append(valuesWithRepeats, value)
-		}
-	}
-	sort.Ints(valuesWithRepeats)
-	if len(valuesWithRepeats) == 0 {
-		fmt.Println("Повторів немає.")
-	} else {
-		for _, value := range valuesWithRepeats {
-			fmt.Printf("%d тис. осіб — %d раз(и)\n", value, byMap[value])
-		}
-	}
-	same := len(nested) == len(byMap)
-	for value, amount := range nested {
-		if byMap[value] != amount {
-			same = false
-		}
-	}
-	fmt.Printf("Результати двох способів збігаються: %t\n", same)
-
-	fmt.Println("\nПеревірки варіанта:")
-	fmt.Printf("Усі %d значень у межах %d–%d: так\n", len(values), minValue, maxValue)
-	boundaryValues := []int{500, 5000, 5001, 25000, 25001, 60000, 60001, 100000}
-	boundaryCategories := []string{"мала країна", "мала країна", "середня країна", "середня країна", "велика країна", "велика країна", "дуже велика країна", "дуже велика країна"}
-	boundariesOK := true
-	for i, value := range boundaryValues {
-		category := "дуже велика країна"
-		switch {
-		case value <= 5000:
-			category = "мала країна"
-		case value <= 25000:
-			category = "середня країна"
-		case value <= 60000:
-			category = "велика країна"
-		}
-		if category != boundaryCategories[i] {
-			boundariesOK = false
-		}
-	}
-	fmt.Printf("Межі категорій 5000/5001, 25000/25001, 60000/60001: %t\n", boundariesOK)
-	_, emptyCountryErr := population.Generate(5, "   ")
-	fmt.Printf("Порожня назва країни повертає помилку: %t\n", emptyCountryErr != nil)
-
-	seeded1, err1 := population.GenerateWithSeed(count, country, 42)
-	seeded2, err2 := population.GenerateWithSeed(count, country, 42)
-	seeded3, err3 := population.GenerateWithSeed(count, country, 43)
-	if err1 != nil || err2 != nil || err3 != nil {
-		fmt.Println("Не вдалося виконати перевірки GenerateWithSeed.")
-		return
-	}
-	fmt.Printf("Однаковий seed дає однаковий зріз: %t\n", equalInts(seeded1, seeded2))
-	fmt.Printf("Зміна seed змінює зріз: %t\n", !equalInts(seeded1, seeded3))
-
-	fmt.Println("\nРучна перевірка формул для [1000, 5000, 5001, 25000, 25001]:")
-	example := []int{1000, 5000, 5001, 25000, 25001}
-	exampleSum := 0
-	exampleMin, exampleMax := example[0], example[0]
-	for _, value := range example {
-		exampleSum += value
-		if value < exampleMin {
-			exampleMin = value
-		}
-		if value > exampleMax {
-			exampleMax = value
-		}
-	}
-	fmt.Printf("Сума = %d; мінімум = %d; максимум = %d; середнє = %.2f тис. осіб.\n",
-		exampleSum, exampleMin, exampleMax, float64(exampleSum)/float64(len(example)))
-	fmt.Println("Примітка: сума населення за різні роки наведена лише як технічна вправа, а не як окремий демографічний показник.")
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
-func equalInts(a, b []int) bool {
-	if len(a) != len(b) {
-		return false
+func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprintln(stderr, "Помилка: не вказано підкоманду.")
+		printHelp(stderr)
+		return 2
 	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
+
+	switch args[0] {
+	case "help", "-h", "--help":
+		printHelp(stdout)
+		return 0
+	case "version":
+		fmt.Fprintf(stdout, "%s v%s (варіант %d: %s)\n", appName, appVersion, variantNum, variantStr)
+		return 0
+	case "analyze":
+		return runAnalyze(args[1:], stdout, stderr)
+	default:
+		fmt.Fprintf(stderr, "Помилка: невідома підкоманда %q.\n\n", args[0])
+		printHelp(stderr)
+		return 2
+	}
+}
+
+func printHelp(w io.Writer) {
+	fmt.Fprintf(w, "%s — CLI-утиліта аналізу даних (варіант %d: %s)\n", appName, variantNum, variantStr)
+	fmt.Fprintln(w, "Показник: річне населення країни (тис. осіб), діапазон: 500–100000.")
+	fmt.Fprintln(w, "\nВикористання:")
+	fmt.Fprintf(w, "  %s analyze --count <5-100> --subject \"<країна>\" [--seed <число>]\n", appName)
+	fmt.Fprintf(w, "  %s analyze -h\n", appName)
+	fmt.Fprintf(w, "  %s help\n", appName)
+	fmt.Fprintf(w, "  %s version\n", appName)
+	fmt.Fprintln(w, "\nПідкоманди:")
+	fmt.Fprintln(w, "  analyze   Згенерувати та проаналізувати дані про населення")
+	fmt.Fprintln(w, "  help      Показати цю довідку")
+	fmt.Fprintln(w, "  version   Показати версію програми")
+}
+
+func runAnalyze(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+
+	var (
+		count   int
+		subject string
+		seed    int64
+	)
+
+	fs.IntVar(&count, "count", 0, "кількість значень (від 5 до 100, обов'язковий)")
+	fs.StringVar(&subject, "subject", "", "назва країни (непорожній рядок, до 100 символів, обов'язковий)")
+	fs.Int64Var(&seed, "seed", 0, "необов'язковий seed для відтворюваної генерації")
+
+	fs.Usage = func() {
+		fmt.Fprintf(stderr, "Використання: %s analyze --count <5-100> --subject \"<країна>\" [--seed <число>]\n\n", appName)
+		fmt.Fprintln(stderr, "Прапорці:")
+		fs.PrintDefaults()
+	}
+
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+
+	if fs.NArg() > 0 {
+		fmt.Fprintf(stderr, "Помилка: зайві аргументи: %v\n", fs.Args())
+		return 2
+	}
+
+	seenFlags := make(map[string]bool)
+	fs.Visit(func(f *flag.Flag) {
+		seenFlags[f.Name] = true
+	})
+
+	if !seenFlags["count"] {
+		fmt.Fprintln(stderr, "Помилка: обов'язковий прапорець --count не вказано.")
+		return 2
+	}
+	if !seenFlags["subject"] {
+		fmt.Fprintln(stderr, "Помилка: обов'язковий прапорець --subject не вказано.")
+		return 2
+	}
+
+	if err := analyzer.ValidateCount(count); err != nil {
+		fmt.Fprintf(stderr, "Помилка: %v\n", err)
+		return 2
+	}
+
+	validCountry, err := analyzer.ValidateCountry(subject)
+	if err != nil {
+		fmt.Fprintf(stderr, "Помилка: %v\n", err)
+		return 2
+	}
+
+	var values []int
+	if seenFlags["seed"] {
+		values, err = population.GenerateWithSeed(count, validCountry, seed)
+	} else {
+		values, err = population.Generate(count, validCountry)
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "Помилка генерації даних: %v\n", err)
+		return 1
+	}
+
+	dataset, err := analyzer.NewPopulationDataset(validCountry, values)
+	if err != nil {
+		fmt.Fprintf(stderr, "Помилка валідації даних: %v\n", err)
+		return 1
+	}
+
+	result := dataset.Analyze()
+	printResult(stdout, result)
+	return 0
+}
+
+func printResult(w io.Writer, r analyzer.AnalysisResult) {
+	fmt.Fprintf(w, "Населення країни %q (одиниця: тис. осіб):\n", r.Country)
+	for i, v := range r.Values {
+		fmt.Fprintf(w, "%2d. %6d тис. осіб — %s\n", i+1, v, analyzer.Classify(v))
+	}
+
+	fmt.Fprintln(w, "\nСтатистика:")
+	fmt.Fprintf(w, "Кількість: %d\n", r.Count)
+	fmt.Fprintf(w, "Сума: %d тис. осіб (технічний підрахунок)\n", r.Sum)
+	fmt.Fprintf(w, "Мінімум: %d тис. осіб\n", r.Min)
+	fmt.Fprintf(w, "Максимум: %d тис. осіб\n", r.Max)
+	fmt.Fprintf(w, "Середнє арифметичне: %.2f тис. осіб\n", r.Average)
+
+	fmt.Fprintln(w, "\nРозподіл за категоріями:")
+	for _, cat := range r.Categories {
+		fmt.Fprintf(w, "%s: %d (%.1f%%)\n", cat.Category, cat.Count, cat.Share)
+	}
+
+	fmt.Fprintln(w, "\nПовтори:")
+	if len(r.Duplicates) == 0 {
+		fmt.Fprintln(w, "Повторюваних значень не знайдено.")
+	} else {
+		for _, d := range r.Duplicates {
+			fmt.Fprintf(w, "%d тис. осіб — %d раз(и)\n", d.Value, d.Count)
 		}
 	}
-	return true
 }
