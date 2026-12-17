@@ -49,14 +49,10 @@ func printHelp(w io.Writer) {
 	fmt.Fprintf(w, "%s — CLI-утиліта аналізу даних (варіант %d: %s)\n", appName, variantNum, variantStr)
 	fmt.Fprintln(w, "Показник: річне населення країни (тис. осіб), діапазон: 500–100000.")
 	fmt.Fprintln(w, "\nВикористання:")
-	fmt.Fprintf(w, "  %s analyze --count <5-100> --subject \"<країна>\" [--seed <число>]\n", appName)
+	fmt.Fprintf(w, "  %s analyze --count <5-100> --subject \"<країна>\" [--seed <число>] [--population-unit thousands|persons]\n", appName)
 	fmt.Fprintf(w, "  %s analyze -h\n", appName)
 	fmt.Fprintf(w, "  %s help\n", appName)
 	fmt.Fprintf(w, "  %s version\n", appName)
-	fmt.Fprintln(w, "\nПідкоманди:")
-	fmt.Fprintln(w, "  analyze   Згенерувати та проаналізувати дані про населення")
-	fmt.Fprintln(w, "  help      Показати цю довідку")
-	fmt.Fprintln(w, "  version   Показати версію програми")
 }
 
 func runAnalyze(args []string, stdout, stderr io.Writer) int {
@@ -67,17 +63,13 @@ func runAnalyze(args []string, stdout, stderr io.Writer) int {
 		count   int
 		subject string
 		seed    int64
+		unit    string
 	)
 
 	fs.IntVar(&count, "count", 0, "кількість значень (від 5 до 100, обов'язковий)")
 	fs.StringVar(&subject, "subject", "", "назва країни (непорожній рядок, до 100 символів, обов'язковий)")
 	fs.Int64Var(&seed, "seed", 0, "необов'язковий seed для відтворюваної генерації")
-
-	fs.Usage = func() {
-		fmt.Fprintf(stderr, "Використання: %s analyze --count <5-100> --subject \"<країна>\" [--seed <число>]\n\n", appName)
-		fmt.Fprintln(stderr, "Прапорці:")
-		fs.PrintDefaults()
-	}
+	fs.StringVar(&unit, "population-unit", "thousands", "одиниця виводу: thousands або persons")
 
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -116,6 +108,11 @@ func runAnalyze(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	if unit != "thousands" && unit != "persons" {
+		fmt.Fprintf(stderr, "Помилка: некоректне значення --population-unit %q (дозволено: thousands або persons).\n", unit)
+		return 2
+	}
+
 	var values []int
 	if seenFlags["seed"] {
 		values, err = population.GenerateWithSeed(count, validCountry, seed)
@@ -133,23 +130,30 @@ func runAnalyze(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	result := dataset.Analyze()
-	printResult(stdout, result)
+	printResult(stdout, dataset.Analyze(), unit)
 	return 0
 }
 
-func printResult(w io.Writer, r analyzer.AnalysisResult) {
-	fmt.Fprintf(w, "Населення країни %q (одиниця: тис. осіб):\n", r.Country)
-	for i, v := range r.Values {
-		fmt.Fprintf(w, "%2d. %6d тис. осіб — %s\n", i+1, v, analyzer.Classify(v))
+func printResult(w io.Writer, r analyzer.AnalysisResult, unit string) {
+	multiplier := 1
+	unitLabel := "тис. осіб"
+	if unit == "persons" {
+		multiplier = 1000
+		unitLabel = "осіб"
 	}
 
-	fmt.Fprintln(w, "\nСтатистика:")
-	fmt.Fprintf(w, "Кількість: %d\n", r.Count)
-	fmt.Fprintf(w, "Сума: %d тис. осіб (технічний підрахунок)\n", r.Sum)
-	fmt.Fprintf(w, "Мінімум: %d тис. осіб\n", r.Min)
-	fmt.Fprintf(w, "Максимум: %d тис. осіб\n", r.Max)
-	fmt.Fprintf(w, "Середнє арифметичне: %.2f тис. осіб\n", r.Average)
+	fmt.Fprintf(w, "Населення країни %q (одиниця: %s):\n", r.Country, unitLabel)
+	for i, v := range r.Values {
+		fmt.Fprintf(w, "%2d. %9d %s — %s\n", i+1, v*multiplier, unitLabel, analyzer.Classify(v))
+	}
+
+	fmt.Fprintf(w, "\nСтатистика:\nКількість: %d\nСума: %d %s\nМінімум: %d %s\nМаксимум: %d %s\nСереднє: %.2f %s\n",
+		r.Count,
+		r.Sum*multiplier, unitLabel,
+		r.Min*multiplier, unitLabel,
+		r.Max*multiplier, unitLabel,
+		r.Average*float64(multiplier), unitLabel,
+	)
 
 	fmt.Fprintln(w, "\nРозподіл за категоріями:")
 	for _, cat := range r.Categories {
@@ -161,7 +165,7 @@ func printResult(w io.Writer, r analyzer.AnalysisResult) {
 		fmt.Fprintln(w, "Повторюваних значень не знайдено.")
 	} else {
 		for _, d := range r.Duplicates {
-			fmt.Fprintf(w, "%d тис. осіб — %d раз(и)\n", d.Value, d.Count)
+			fmt.Fprintf(w, "%d %s — %d раз(и)\n", d.Value*multiplier, unitLabel, d.Count)
 		}
 	}
 }
