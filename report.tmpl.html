@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}}</title>
+  <style>
+    :root { color-scheme: light; font-family: Arial, sans-serif; color: #172b46; background: #eef3f7; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px 16px; }
+    main { max-width: 980px; margin: 0 auto; background: #fff; padding: 32px; border-top: 6px solid #086574; border-radius: 6px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+    .eyebrow { color: #086574; font-size: 0.8rem; font-weight: bold; letter-spacing: 0.08em; text-transform: uppercase; margin: 0; }
+    h1 { font-size: clamp(1.6rem, 3.5vw, 2.3rem); margin: 10px 0; overflow-wrap: anywhere; }
+    h2 { margin-top: 28px; font-size: 1.2rem; border-bottom: 1px solid #dce5ec; padding-bottom: 6px; }
+    .meta { color: #475569; font-size: 0.92rem; line-height: 1.6; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 22px 0; }
+    .card { background: #f1f7f8; border: 1px solid #ccdde1; padding: 14px; border-radius: 6px; }
+    .card span { display: block; font-size: 0.85rem; color: #475569; }
+    .card strong { display: block; font-size: 1.45rem; margin-top: 6px; color: #172b46; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { padding: 10px; border-bottom: 1px solid #dce5ec; text-align: left; }
+    th { background: #172b46; color: #fff; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid #dce5ec; font-size: 0.88rem; color: #475569; line-height: 1.5; }
+    @media print { body { background: #fff; padding: 0; } main { box-shadow: none; padding: 0; border: 0; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">Варіант № {{.VariantNum}} — {{.VariantName}}</p>
+      <h1>{{.Title}}</h1>
+      <p class="meta">
+        Предметний параметр: <strong>{{.Subject}}</strong><br>
+        Походження набору: {{.Source}} | Режим запуску: {{.RunMode}}<br>
+        Час отримання даних: {{.ObservedAt}}<br>
+        Час формування звіту: {{.GeneratedAt}}
+      </p>
+    </header>
+
+    <section class="cards" aria-label="Основна статистика">
+      <div class="card"><span>Кількість</span><strong>{{.Count}}</strong></div>
+      <div class="card"><span>Сума ({{.UnitLabel}})</span><strong>{{.Sum}}</strong></div>
+      <div class="card"><span>Мінімум ({{.UnitLabel}})</span><strong>{{.Min}}</strong></div>
+      <div class="card"><span>Максимум ({{.UnitLabel}})</span><strong>{{.Max}}</strong></div>
+      <div class="card"><span>Середнє ({{.UnitLabel}})</span><strong>{{printf "%.2f" .Average}}</strong></div>
+    </section>
+
+    <section>
+      <h2>Розподіл за категоріями</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Категорія</th><th class="num">Кількість</th><th class="num">Частка</th></tr></thead>
+          <tbody>
+            {{range .Categories}}
+            <tr>
+              <td>{{.Category}}</td>
+              <td class="num">{{.Count}}</td>
+              <td class="num">{{printf "%.1f" .Share}}%</td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Повторювані значення</h2>
+      {{if .Duplicates}}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th class="num">Значення ({{.UnitLabel}})</th><th class="num">Частота</th></tr></thead>
+          <tbody>
+            {{range .Duplicates}}
+            <tr><td class="num">{{.Value}}</td><td class="num">{{.Count}}</td></tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      {{else}}
+      <p>Повторюваних значень у наборі не знайдено.</p>
+      {{end}}
+    </section>
+
+    <section>
+      <h2>Вихідні значення</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th class="num">№</th><th class="num">Значення ({{.UnitLabel}})</th><th>Категорія</th></tr></thead>
+          <tbody>
+            {{range .Values}}
+            <tr>
+              <td class="num">{{.Number}}</td>
+              <td class="num">{{.Value}}</td>
+              <td>{{.Category}}</td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      Статистика обчислена Go-програмою заново з первинних даних. Середнє значення та частки категорій округлені лише для відображення. Усі текстові поля автоматично екрановано засобами <code>html/template</code>.
+    </footer>
+  </main>
+</body>
+</html>
