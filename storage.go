@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	schemaVersion = 1
+	schemaVersion = 2
 	maxInputBytes = 1 << 20 // 1 MiB
 )
 
@@ -23,6 +23,7 @@ type SavedDataset struct {
 	Variant       int    `json:"variant"`
 	Subject       string `json:"subject"`
 	Unit          string `json:"unit"`
+	DisplayUnit   string `json:"displayUnit,omitempty"`
 	Source        string `json:"source"`
 	ObservedAt    string `json:"observedAt"`
 	Seed          *int64 `json:"seed,omitempty"`
@@ -79,18 +80,32 @@ func loadDatasetFile(path string) (SavedDataset, error) {
 }
 
 func validateSavedDataset(data SavedDataset) error {
-	if data.SchemaVersion != schemaVersion {
-		return fmt.Errorf("непідтримувана версія схеми: %d (очікується %d)", data.SchemaVersion, schemaVersion)
-	}
 	if data.Variant != variantNum {
 		return fmt.Errorf("чужий варіант: %d (очікується %d)", data.Variant, variantNum)
 	}
 	if strings.TrimSpace(data.Source) != "generator" {
 		return fmt.Errorf("некоректне джерело даних: %q (очікується \"generator\")", data.Source)
 	}
-	if data.Unit != "thousands" && data.Unit != "persons" {
-		return fmt.Errorf("некоректна одиниця вимірювання: %q", data.Unit)
+
+	switch data.SchemaVersion {
+	case 1:
+		if data.Unit != "thousands" && data.Unit != "persons" {
+			return fmt.Errorf("некоректна одиниця вимірювання у схемі v1: %q", data.Unit)
+		}
+		if data.DisplayUnit != "" {
+			return errors.New("поле displayUnit не допускається у схемі v1")
+		}
+	case 2:
+		if data.Unit != "thousands" {
+			return fmt.Errorf("у схемі v2 поле unit має дорівнювати \"thousands\" (отримано %q)", data.Unit)
+		}
+		if data.DisplayUnit != "thousands" && data.DisplayUnit != "persons" {
+			return fmt.Errorf("некоректне поле displayUnit у схемі v2: %q (дозволено: thousands або persons)", data.DisplayUnit)
+		}
+	default:
+		return fmt.Errorf("непідтримувана версія схеми: %d (очікується 1 або 2)", data.SchemaVersion)
 	}
+
 	if _, err := time.Parse(time.RFC3339, data.ObservedAt); err != nil {
 		return fmt.Errorf("некоректний час observedAt (очікується RFC 3339): %w", err)
 	}

@@ -178,7 +178,8 @@ func runAnalyze(args []string, stdout, stderr io.Writer) int {
 			SchemaVersion: schemaVersion,
 			Variant:       variantNum,
 			Subject:       validCountry,
-			Unit:          unit,
+			Unit:          "thousands",
+			DisplayUnit:   unit,
 			Source:        "generator",
 			ObservedAt:    time.Now().Format(time.RFC3339),
 			Seed:          seedPtr,
@@ -197,8 +198,12 @@ func runAnalyze(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "Помилка завантаження даних: %v\n", err)
 			return 1
 		}
-		if !seen["population-unit"] && (saved.Unit == "thousands" || saved.Unit == "persons") {
-			unit = saved.Unit
+		if !seen["population-unit"] {
+			if saved.SchemaVersion == 2 && (saved.DisplayUnit == "thousands" || saved.DisplayUnit == "persons") {
+				unit = saved.DisplayUnit
+			} else if saved.SchemaVersion == 1 && (saved.Unit == "thousands" || saved.Unit == "persons") {
+				unit = saved.Unit
+			}
 		}
 	}
 

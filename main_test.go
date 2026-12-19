@@ -18,6 +18,7 @@ func sampleSavedDataset() SavedDataset {
 		Variant:       variantNum,
 		Subject:       "Ukraine",
 		Unit:          "thousands",
+		DisplayUnit:   "thousands",
 		Source:        "generator",
 		ObservedAt:    "2026-12-19T10:00:00+02:00",
 		Seed:          &s,
@@ -29,6 +30,7 @@ func TestSaveAndLoadDatasetRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "dataset.json")
 	orig := sampleSavedDataset()
+	orig.DisplayUnit = "persons"
 
 	raw, err := marshalDataset(orig)
 	if err != nil {
@@ -44,6 +46,9 @@ func TestSaveAndLoadDatasetRoundTrip(t *testing.T) {
 	}
 	if loaded.Subject != orig.Subject || loaded.ObservedAt != orig.ObservedAt || len(loaded.Values) != len(orig.Values) {
 		t.Fatalf("дані не збігаються: %+v vs %+v", loaded, orig)
+	}
+	if loaded.SchemaVersion != 2 || loaded.Unit != "thousands" || loaded.DisplayUnit != "persons" {
+		t.Fatalf("одиниці/схема не збігаються: schema=%d unit=%q displayUnit=%q", loaded.SchemaVersion, loaded.Unit, loaded.DisplayUnit)
 	}
 	for i := range orig.Values {
 		if loaded.Values[i] != orig.Values[i] {
@@ -63,19 +68,23 @@ func TestLoadDatasetInvalidCases(t *testing.T) {
 	valid := string(validBytes)
 
 	cases := map[string]string{
-		"empty":           "",
-		"broken json":     "{",
-		"null":            "null",
-		"second doc":      valid + " {}",
-		"trailing text":   valid + " extra",
-		"unknown field":   strings.Replace(valid, `"subject":`, `"extraField": 1, "subject":`, 1),
-		"wrong version":   strings.Replace(valid, `"schemaVersion": 1`, `"schemaVersion": 99`, 1),
-		"wrong variant":   strings.Replace(valid, `"variant": 9`, `"variant": 1`, 1),
-		"bad source":      strings.Replace(valid, `"generator"`, `"manual"`, 1),
-		"bad time":        strings.Replace(valid, `"2026-12-19T10:00:00+02:00"`, `"yesterday"`, 1),
-		"too few values":  strings.Replace(valid, `[`+strings.Trim(strings.Join(strings.Fields(strings.Repeat("0 ", 5)), ","), " ")+`]`, `[1000,2000]`, 1),
-		"out of range":    strings.Replace(valid, "3500", "499", 1),
-		"too large 1 MiB": strings.Repeat(" ", maxInputBytes+1),
+		"empty":                  "",
+		"broken json":            "{",
+		"null":                   "null",
+		"second doc":             valid + " {}",
+		"trailing text":          valid + " extra",
+		"unknown field":          strings.Replace(valid, `"subject":`, `"extraField": 1, "subject":`, 1),
+		"wrong version":          strings.Replace(valid, `"schemaVersion": 2`, `"schemaVersion": 99`, 1),
+		"wrong variant":          strings.Replace(valid, `"variant": 9`, `"variant": 1`, 1),
+		"bad source":             strings.Replace(valid, `"generator"`, `"manual"`, 1),
+		"bad time":               strings.Replace(valid, `"2026-12-19T10:00:00+02:00"`, `"yesterday"`, 1),
+		"v2 unit persons":        strings.Replace(valid, `"unit": "thousands"`, `"unit": "persons"`, 1),
+		"v2 missing displayUnit": strings.Replace(valid, `  "displayUnit": "thousands",`+"\n", "", 1),
+		"v2 bad displayUnit":     strings.Replace(valid, `"displayUnit": "thousands"`, `"displayUnit": "millions"`, 1),
+		"v1 with displayUnit":    strings.Replace(valid, `"schemaVersion": 2`, `"schemaVersion": 1`, 1),
+		"too few values":         strings.Replace(valid, "3500,\n    12000,\n    42000,\n    42000,\n    91500", "1000,\n    2000", 1),
+		"out of range":           strings.Replace(valid, "3500", "499", 1),
+		"too large 1 MiB":        strings.Repeat(" ", maxInputBytes+1),
 	}
 
 	for name, payload := range cases {
