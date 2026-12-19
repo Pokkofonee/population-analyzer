@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 2,
+  "variant": 9,
+  "subject": "Ukraine",
+  "unit": "thousands",
+  "displayUnit": "persons",
+  "source": "generator",
+  "observedAt": "2026-12-19T20:30:43+02:00",
+  "seed": 42,
+  "values": [
+    42000,
+    42000,
+    76000,
+    18000,
+    3500
+  ]
+}
