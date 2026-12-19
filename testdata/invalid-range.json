@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "variant": 9,
+  "subject": "Ukraine",
+  "unit": "thousands",
+  "source": "generator",
+  "observedAt": "2026-12-19T10:00:00+02:00",
+  "values": [400, 12000, 42000, 42000, 91500]
+}
